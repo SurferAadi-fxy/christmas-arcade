@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #061530;
+    color: #fff9eb;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+.font-christmas {
+  font-family: "Cinzel Decorative", Georgia, serif;
+}
+
+.font-poetic {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-retro {
+  font-family: "JetBrains Mono", monospace;
+}
+
+/* Main Modal & Drawer Surface (matches Santa's Tales button theme) */
+.royal-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(13, 40, 86, 0.97) 0%,
+    rgba(5, 18, 44, 0.99) 100%
+  );
+  border: 2px solid rgba(244, 198, 106, 0.85);
+  box-shadow:
+    0 26px 80px rgba(2, 10, 28, 0.92),
+    0 0 36px rgba(244, 198, 106, 0.24),
+    inset 0 1px 0 rgba(255, 243, 209, 0.45);
+  backdrop-filter: blur(20px);
+}
+
+/* Inner Cards, Buttons & Options (matches Santa's Tales button theme) */
+.ice-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(18, 53, 112, 0.92) 0%,
+    rgba(7, 24, 56, 0.96) 100%
+  );
+  border: 1.5px solid rgba(244, 198, 106, 0.65);
+  box-shadow:
+    0 10px 26px rgba(2, 10, 28, 0.65),
+    inset 0 1px 0 rgba(255, 243, 209, 0.35);
+  backdrop-filter: blur(16px);
+}
+
+.ice-glass:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 66, 136, 0.96) 0%,
+    rgba(10, 32, 74, 0.98) 100%
+  );
+  border-color: rgba(253, 230, 138, 0.95);
+  box-shadow:
+    0 14px 32px rgba(2, 10, 28, 0.78),
+    0 0 24px rgba(244, 198, 106, 0.36),
+    inset 0 1px 0 rgba(255, 248, 225, 0.55);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(5, 18, 44, 0.75);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(244, 198, 106, 0.55);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(253, 230, 138, 0.9);
+}
