@@ -21,17 +21,15 @@ import WorkshopRushGame from "./games/WorkshopRushGame";
 import NorthPoleSiege3D from "./games/NorthPoleSiege3D";
 import SleighDrift3D from "./games/SleighDrift3D";
 import ChimneyDropGame from "./games/ChimneyDropGame";
-import RooftopGrapple3D from "./games/RooftopGrapple3D";
 
 const PLAYABLE_IDS = new Set([
   "workshop-rush",
   "north-pole-siege",
   "sleigh-drift",
   "chimney-drop",
-  "rooftop-grapple",
 ]);
 
-const FULL_3D_IDS = new Set(["north-pole-siege", "sleigh-drift", "rooftop-grapple"]);
+const FULL_3D_IDS = new Set(["north-pole-siege", "sleigh-drift"]);
 
 export default function App() {
   const [appState, setAppState] = useState(loadAppState);
@@ -172,9 +170,6 @@ export default function App() {
     }
     if (activeSession.game.id === "chimney-drop") {
       return <ChimneyDropGame key="chimney-drop" {...commonProps} />;
-    }
-    if (activeSession.game.id === "rooftop-grapple") {
-      return <RooftopGrapple3D key="rooftop-grapple" {...commonProps} />;
     }
     return <GameStagePlaceholder key="stage" {...commonProps} />;
   };
