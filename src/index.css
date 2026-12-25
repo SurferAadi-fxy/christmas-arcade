@@ -79,3 +79,13 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(253, 230, 138, 0.9);
 }
+
+@keyframes sleighTrailFlow {
+  to {
+    stroke-dashoffset: -64;
+  }
+}
+
+.animate-sleigh-trail {
+  animation: sleighTrailFlow 1.8s linear infinite;
+}
