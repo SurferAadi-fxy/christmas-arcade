@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   Star,
@@ -7,7 +7,6 @@ import {
   Lock,
   Clock,
   Trophy,
-  Compass,
   Snowflake,
 } from "lucide-react";
 import GameThumbnail from "./GameThumbnail";
@@ -50,7 +49,7 @@ const JOURNEY_STOPS = [
   },
 ];
 
-// Cleanly renders road-snowman.png & road-tree.png (auto-removes white/black box if browser flattened transparency)
+// Cleanly renders transparent 3D props & auto-strips white/black boxes if browser flattened PNG
 function RoadsideProp({ src, alt, className = "", flip = false }) {
   const canvasRef = useRef(null);
   const [failed, setFailed] = useState(false);
@@ -76,11 +75,11 @@ function RoadsideProp({ src, alt, className = "", flip = false }) {
       const imgData = ctx.getImageData(0, 0, w, h);
       const data = imgData.data;
 
-      // Already native transparent PNG — leave crisp snow completely untouched
+      // Already native transparent PNG — preserve every snow & beard pixel untouched
       if (data[3] < 200) return;
 
       const cornerSum = data[0] + data[1] + data[2];
-      const isWhiteBg = cornerSum > 715;
+      const isWhiteBg = cornerSum > 710;
       const isDarkBg = cornerSum < 60;
 
       if (isWhiteBg || isDarkBg) {
@@ -97,7 +96,7 @@ function RoadsideProp({ src, alt, className = "", flip = false }) {
           if (isWhiteBg) {
             const minC = Math.min(r, g, b);
             const maxC = Math.max(r, g, b);
-            return minC > 243 && maxC - minC < 12;
+            return minC > 240 && maxC - minC < 14;
           }
           return Math.max(r, g, b) < 28;
         };
@@ -215,7 +214,7 @@ function JourneyPosterCard({
           transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
           transition: "transform 180ms ease-out",
         }}
-        className={`group relative aspect-[3/4] w-[256px] overflow-hidden rounded-[26px] border-2 bg-slate-950 shadow-[0_24px_55px_rgba(2,12,32,0.82)] transition-shadow sm:w-[268px] ${
+        className={`group relative aspect-[3/4] w-[260px] overflow-hidden rounded-[26px] border-2 bg-slate-950 shadow-[0_24px_55px_rgba(2,12,32,0.82)] transition-shadow sm:w-[274px] ${
           isCurrentFrontier
             ? "border-[#fde68a] shadow-[0_24px_65px_rgba(2,12,32,0.88),0_0_38px_rgba(244,198,106,0.45)]"
             : "border-white/35 hover:border-[#f4c66a] hover:shadow-[0_28px_65px_rgba(2,12,32,0.88),0_0_32px_rgba(244,198,106,0.35)]"
@@ -292,171 +291,194 @@ export default function SnowyJourneyMap({
   onPlayNow,
   onOpenLobby,
 }) {
-  // Desktop serpentine coordinate layout (generous spacing for roadside trees & snowmen)
-  const ROW_H = 385;
-  const TOP_Y = 260;
+  // Spacious 1200-unit wide serpentine layout
+  const VIEW_W = 1200;
+  const ROW_H = 490;
+  const START_ROAD_Y = 208;
+  const TOP_Y = 475;
   const LAST_Y = TOP_Y + (games.length - 1) * ROW_H;
-  const FINISH_Y = LAST_Y + 265;
-  const TOTAL_H = FINISH_Y + 100;
+  const FINISH_Y = LAST_Y + 345;
+  const TOTAL_H = FINISH_Y + 175;
 
-  const nodes = games.map((game, idx) => ({
-    game,
-    idx,
-    x: idx % 2 === 0 ? 225 : 775,
-    y: TOP_Y + idx * ROW_H,
-    stop: JOURNEY_STOPS[idx] || JOURNEY_STOPS[0],
-  }));
-
-  // Build smooth C1-continuous cubic Bezier road segments
-  const segments = [];
-  if (nodes.length > 0) {
-    segments.push({
-      id: "seg-entry",
-      d: `M 500 38 C 500 145, ${nodes[0].x} 118, ${nodes[0].x} ${nodes[0].y}`,
-      unlocked: true,
-    });
-
-    for (let i = 0; i < nodes.length - 1; i++) {
-      const a = nodes[i];
-      const b = nodes[i + 1];
-      segments.push({
-        id: `seg-${i}`,
-        d: `M ${a.x} ${a.y} C ${a.x} ${a.y + 215}, ${b.x} ${b.y - 215}, ${b.x} ${b.y}`,
-        unlocked: b.game.category === "bonus" || b.game.stage <= storyUnlockedStage,
-      });
-    }
-
-    const last = nodes[nodes.length - 1];
-    segments.push({
-      id: "seg-finish",
-      d: `M ${last.x} ${last.y} C ${last.x} ${last.y + 165}, 500 ${FINISH_Y - 145}, 500 ${FINISH_Y}`,
-      unlocked: storyUnlockedStage >= 6,
-    });
-  }
-
-  const fullRoadD = segments
-    .map((seg, i) => (i === 0 ? seg.d : seg.d.replace(/^M\s+[\d.]+\s+[\d.]+\s+/, "")))
-    .join(" ");
-
-  // Carefully placed roadside Snowmen & Christmas Trees along every snowy curve (zero overlap with cards or signposts)
-  const roadsideScenery = [
-    // Trailhead greeting near top start
-    { id: "start-snowman", type: "snowman", x: 642, y: 108, h: 122, flip: true },
-    { id: "start-tree", type: "tree", x: 778, y: 102, h: 142, flip: false },
-  ];
-
-  // Alternate Snowmen & Christmas Trees hugging the snowbanks between every stage curve
-  for (let i = 0; i < nodes.length - 1; i++) {
-    const midY = (nodes[i].y + nodes[i + 1].y) / 2;
-    const even = i % 2 === 0;
-
-    if (i % 2 === 0) {
-      roadsideScenery.push(
-        {
-          id: `bend-a-${i}`,
-          type: "tree",
-          x: even ? 580 : 420,
-          y: midY - 64,
-          h: 138,
-          flip: !even,
-        },
-        {
-          id: `bend-b-${i}`,
-          type: "snowman",
-          x: even ? 426 : 574,
-          y: midY + 56,
-          h: 118,
-          flip: !even,
-        }
-      );
-    } else {
-      roadsideScenery.push(
-        {
-          id: `bend-a-${i}`,
-          type: "snowman",
-          x: even ? 574 : 426,
-          y: midY - 62,
-          h: 118,
-          flip: even,
-        },
-        {
-          id: `bend-b-${i}`,
-          type: "tree",
-          x: even ? 420 : 580,
-          y: midY + 58,
-          h: 144,
-          flip: even,
-        }
-      );
-    }
-  }
-
-  // Festive trees & snowman flanking the North Pole Summit finish
-  roadsideScenery.push(
-    { id: "finish-tree-mid", type: "tree", x: 586, y: LAST_Y + 128, h: 132, flip: false },
-    { id: "finish-snowman", type: "snowman", x: 280, y: FINISH_Y - 10, h: 124, flip: false },
-    { id: "finish-tree-right", type: "tree", x: 735, y: FINISH_Y - 14, h: 150, flip: true }
+  const nodes = useMemo(
+    () =>
+      games.map((game, idx) => ({
+        game,
+        idx,
+        x: idx % 2 === 0 ? 250 : 950,
+        y: TOP_Y + idx * ROW_H,
+        stop: JOURNEY_STOPS[idx] || JOURNEY_STOPS[0],
+      })),
+    [games]
   );
 
-  // Fluffy snowdrift mounds nestled along the curves for extra snowy depth
-  const snowDrifts = nodes.slice(0, -1).flatMap((n, i) => {
-    const midY = (n.y + nodes[i + 1].y) / 2;
-    return [
-      { cx: 455, cy: midY - 22, rx: 46, ry: 18 },
-      { cx: 545, cy: midY + 24, rx: 52, ry: 19 },
-      { cx: i % 2 === 0 ? 335 : 665, cy: midY - 70, rx: 38, ry: 15 },
-    ];
-  });
+  // Build smooth sweeping Bezier road path
+  const fullRoadD = useMemo(() => {
+    const curves = [];
+    if (nodes.length > 0) {
+      curves.push([
+        { x: 600, y: START_ROAD_Y },
+        { x: 600, y: START_ROAD_Y + 140 },
+        { x: nodes[0].x, y: TOP_Y - 175 },
+        { x: nodes[0].x, y: nodes[0].y },
+      ]);
 
-  // Sparkling frost glints along the road curves
-  const frostSparkles = nodes.slice(0, -1).flatMap((n, i) => {
-    const midY = (n.y + nodes[i + 1].y) / 2;
-    return [
-      { x: 472, y: midY - 10, r: 2.6 },
-      { x: 528, y: midY + 12, r: 2.2 },
-      { x: 502, y: midY - 28, r: 1.9 },
-      { x: 492, y: midY + 26, r: 2.4 },
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
+        curves.push([
+          { x: a.x, y: a.y },
+          { x: a.x, y: a.y + 265 },
+          { x: b.x, y: b.y - 265 },
+          { x: b.x, y: b.y },
+        ]);
+      }
+
+      const last = nodes[nodes.length - 1];
+      curves.push([
+        { x: last.x, y: last.y },
+        { x: last.x, y: last.y + 195 },
+        { x: 600, y: FINISH_Y - 190 },
+        { x: 600, y: FINISH_Y - 25 },
+      ]);
+    }
+
+    return curves
+      .map((c, i) =>
+        i === 0
+          ? `M ${c[0].x} ${c[0].y} C ${c[1].x} ${c[1].y}, ${c[2].x} ${c[2].y}, ${c[3].x} ${c[3].y}`
+          : `C ${c[1].x} ${c[1].y}, ${c[2].x} ${c[2].y}, ${c[3].x} ${c[3].y}`
+      )
+      .join(" ");
+  }, [nodes, FINISH_Y]);
+
+  // Roadside Snowmen & Christmas Trees along every open snowy curve
+  const roadsideScenery = useMemo(() => {
+    const props = [
+      { id: "start-tree-left", type: "tree", x: 180, y: 185, h: 150, flip: false },
+      { id: "start-tree-right", type: "tree", x: 1020, y: 190, h: 158, flip: true },
     ];
-  });
+
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const midY = (nodes[i].y + nodes[i + 1].y) / 2;
+      const even = i % 2 === 0;
+
+      if (i % 2 === 0) {
+        props.push(
+          {
+            id: `bend-a-${i}`,
+            type: "tree",
+            x: even ? 715 : 485,
+            y: midY - 90,
+            h: 152,
+            flip: !even,
+          },
+          {
+            id: `bend-b-${i}`,
+            type: "snowman",
+            x: even ? 495 : 705,
+            y: midY + 86,
+            h: 132,
+            flip: !even,
+          }
+        );
+      } else {
+        props.push(
+          {
+            id: `bend-a-${i}`,
+            type: "snowman",
+            x: even ? 705 : 495,
+            y: midY - 88,
+            h: 132,
+            flip: even,
+          },
+          {
+            id: `bend-b-${i}`,
+            type: "tree",
+            x: even ? 485 : 715,
+            y: midY + 90,
+            h: 158,
+            flip: even,
+          }
+        );
+      }
+    }
+
+    props.push(
+      { id: "end-snowman-left", type: "snowman", x: 255, y: FINISH_Y + 8, h: 138, flip: false },
+      { id: "end-tree-right", type: "tree", x: 960, y: FINISH_Y - 12, h: 165, flip: true }
+    );
+
+    return props;
+  }, [nodes, FINISH_Y]);
+
+  // Soft snowdrift pillows hugging the bends
+  const snowDrifts = useMemo(
+    () =>
+      nodes.slice(0, -1).flatMap((n, i) => {
+        const midY = (n.y + nodes[i + 1].y) / 2;
+        return [
+          { cx: 540, cy: midY - 26, rx: 56, ry: 20 },
+          { cx: 660, cy: midY + 28, rx: 60, ry: 21 },
+          { cx: i % 2 === 0 ? 395 : 805, cy: midY - 96, rx: 46, ry: 17 },
+        ];
+      }),
+    [nodes]
+  );
+
+  // Subtle frost glints sparkling on the smooth snow surface
+  const frostSparkles = useMemo(
+    () =>
+      nodes.slice(0, -1).flatMap((n, i) => {
+        const midY = (n.y + nodes[i + 1].y) / 2;
+        return [
+          { x: 565, y: midY - 14, r: 2.8 },
+          { x: 632, y: midY + 14, r: 2.3 },
+          { x: 602, y: midY - 32, r: 2.0 },
+          { x: 590, y: midY + 28, r: 2.5 },
+        ];
+      }),
+    [nodes]
+  );
 
   const totalStars = Object.values(starsByGame).reduce((s, n) => s + n, 0);
   const maxStars = games.length * 3;
 
   return (
-    <section aria-label="Christmas Eve Snowy Journey Path" className="relative w-full">
-      {/* ==================== DESKTOP SERPENTINE SNOWY ROAD MAP ==================== */}
+    <section
+      aria-label="Christmas Eve Snowy Journey"
+      className="relative w-full pt-6"
+    >
+      {/* ==================== DESKTOP SPACIOUS SMOOTH SNOWY ROAD ==================== */}
       <div
-        className="relative mx-auto hidden w-full max-w-5xl md:block"
+        className="relative mx-auto hidden w-full max-w-7xl md:block"
         style={{ height: `${TOTAL_H}px` }}
       >
-        {/* Multi-Layered Freshly-Fallen Snowy Road SVG */}
+        {/* Clean Fluffy Snowy Road SVG (No Yellow Line, No Stairs) */}
         <svg
-          viewBox={`0 0 1000 ${TOTAL_H}`}
+          viewBox={`0 0 ${VIEW_W} ${TOTAL_H}`}
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
         >
           <defs>
-            {/* Bright packed snow surface gradient */}
             <linearGradient id="packedSnowGrad" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="28%" stopColor="#f0f9ff" />
+              <stop offset="26%" stopColor="#f0f9ff" />
               <stop offset="50%" stopColor="#e0f2fe" />
-              <stop offset="72%" stopColor="#f0f9ff" />
+              <stop offset="74%" stopColor="#f0f9ff" />
               <stop offset="100%" stopColor="#ffffff" />
             </linearGradient>
 
-            {/* Fluffy snowdrift outer bank */}
             <linearGradient id="snowBankGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
               <stop offset="50%" stopColor="#e0f2fe" stopOpacity="0.95" />
               <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.96" />
             </linearGradient>
 
-            {/* Organic puffy snow edge turbulence filter */}
             <filter id="fluffySnowEdge" x="-12%" y="-4%" width="124%" height="108%">
               <feTurbulence
                 type="fractalNoise"
-                baseFrequency="0.022 0.014"
+                baseFrequency="0.018 0.012"
                 numOctaves="3"
                 seed="7"
                 result="noise"
@@ -464,10 +486,9 @@ export default function SnowyJourneyMap({
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="noise"
-                scale="18"
+                scale="20"
                 xChannelSelector="R"
                 yChannelSelector="G"
-                result="puffy"
               />
               <feDropShadow
                 dx="0"
@@ -477,17 +498,9 @@ export default function SnowyJourneyMap({
                 floodOpacity="0.82"
               />
             </filter>
-
-            <filter id="goldGlow" x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="4.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
 
-          {/* Soft snowdrift pillows hugging the bends underneath the road */}
+          {/* Soft snowdrift pillows underneath bends */}
           {snowDrifts.map((d, i) => (
             <ellipse
               key={`drift-${i}`}
@@ -496,102 +509,54 @@ export default function SnowyJourneyMap({
               rx={d.rx}
               ry={d.ry}
               fill="#e0f2fe"
-              opacity="0.55"
+              opacity="0.52"
             />
           ))}
 
-          {/* Layer 1: Organic Puffy Snowbanks on Both Sides of Road */}
+          {/* Layer 1: Puffy Outer Snowbanks */}
           <path
             d={fullRoadD}
             fill="none"
             stroke="url(#snowBankGrad)"
-            strokeWidth="92"
+            strokeWidth="104"
             strokeLinecap="round"
             strokeLinejoin="round"
             filter="url(#fluffySnowEdge)"
           />
 
-          {/* Layer 2: Soft Icy-Blue Snowbank Inner Shadow */}
+          {/* Layer 2: Soft Glacial Blue Inner Curb Shading */}
           <path
             d={fullRoadD}
             fill="none"
             stroke="#7dd3fc"
-            strokeWidth="66"
+            strokeWidth="76"
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity="0.55"
+            opacity="0.52"
           />
 
-          {/* Layer 3: Crisp Packed-Snow Roadway */}
+          {/* Layer 3: Crisp Packed-Snow Roadbed */}
           <path
             d={fullRoadD}
             fill="none"
             stroke="url(#packedSnowGrad)"
-            strokeWidth="56"
+            strokeWidth="66"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Layer 4: Pure White Sunlit Snow Rim Highlights */}
+          {/* Layer 4: Smooth Moonlit Center Snow Sheen */}
           <path
             d={fullRoadD}
             fill="none"
             stroke="#ffffff"
-            strokeWidth="44"
+            strokeWidth="36"
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeDasharray="2 14"
-            opacity="0.7"
+            opacity="0.65"
           />
 
-          {/* Layer 5: Subtle Pressed Sleigh-Runner Grooves in the Snow */}
-          <path
-            d={fullRoadD}
-            fill="none"
-            stroke="#93c5fd"
-            strokeWidth="22"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0.34"
-          />
-          <path
-            d={fullRoadD}
-            fill="none"
-            stroke="#f8fafc"
-            strokeWidth="14"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0.92"
-          />
-
-          {/* Layer 6: Glowing Golden Sleigh Stardust Trail on Unlocked Segments */}
-          {segments.map((seg) => (
-            <g key={seg.id}>
-              {seg.unlocked && (
-                <path
-                  d={seg.d}
-                  fill="none"
-                  stroke="#f4c66a"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                  opacity="0.38"
-                  filter="url(#goldGlow)"
-                />
-              )}
-              <path
-                d={seg.d}
-                fill="none"
-                stroke={seg.unlocked ? "#f59e0b" : "#38bdf8"}
-                strokeWidth={seg.unlocked ? "5" : "4"}
-                strokeLinecap="round"
-                strokeDasharray="13 18"
-                opacity={seg.unlocked ? "0.95" : "0.65"}
-                className={seg.unlocked ? "animate-sleigh-trail" : ""}
-              />
-            </g>
-          ))}
-
-          {/* Frost Crystal Sparkles on the Snowy Surface */}
+          {/* Frost Crystal Glints on the Snow Surface */}
           {frostSparkles.map((s, idx) => (
             <circle
               key={`spark-${idx}`}
@@ -599,31 +564,29 @@ export default function SnowyJourneyMap({
               cy={s.y}
               r={s.r}
               fill="#ffffff"
-              opacity="0.9"
+              opacity="0.95"
             />
           ))}
-
-         {/* Mid-Curve Lantern Milestone Pins */}
-          {nodes.slice(0, -1).map((n, i) => {
-            const next = nodes[i + 1];
-            const midY = (n.y + next.y) / 2;
-            return (
-              <g key={`lantern-${i}`} filter="url(#goldGlow)">
-                <circle
-                  cx="500"
-                  cy={midY}
-                  r="10"
-                  fill="#061634"
-                  stroke="#f4c66a"
-                  strokeWidth="2.5"
-                />
-                <circle cx="500" cy={midY} r="4.2" fill="#fff3d1" />
-              </g>
-            );
-          })}
         </svg>
 
-        {/* ROADSIDE 3D SNOWMEN & CHRISTMAS TREES STANDING ALONG THE SNOWY PATH */}
+        {/* ADITYA SHOWING ICY "START" SIGNPOST AT TOP */}
+        <motion.div
+          initial={{ opacity: 0, y: 16, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-none absolute left-1/2 top-0 z-20 flex -translate-x-1/2 flex-col items-center"
+        >
+          <div className="relative h-[220px] w-auto lg:h-[245px]">
+            <div className="absolute inset-x-10 bottom-4 h-16 rounded-full bg-cyan-300/30 blur-3xl" />
+            <RoadsideProp
+              src="/images/start-aditya.png"
+              alt="Aditya pointing at an icy START signpost"
+              className="relative z-10 h-full w-auto object-contain drop-shadow-[0_14px_26px_rgba(2,10,28,0.8)]"
+            />
+          </div>
+        </motion.div>
+
+        {/* ROADSIDE 3D SNOWMEN & CHRISTMAS TREES ALONG THE SNOWY PATH */}
         {roadsideScenery.map((prop, idx) => {
           const isSnowman = prop.type === "snowman";
           return (
@@ -634,25 +597,23 @@ export default function SnowyJourneyMap({
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.55, delay: (idx % 3) * 0.08 }}
               style={{
-                left: `${(prop.x / 1000) * 100}%`,
+                left: `${(prop.x / VIEW_W) * 100}%`,
                 top: `${prop.y}px`,
                 height: `${prop.h}px`,
               }}
               className="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-end justify-center"
             >
-              {/* Soft warm lantern/fairy-light ambient glow */}
               <div
                 className={`absolute bottom-3 h-14 w-16 rounded-full blur-2xl ${
                   isSnowman ? "bg-amber-300/35" : "bg-amber-200/30"
                 }`}
               />
-              {/* Grounding snow shadow */}
               <div className="absolute bottom-1 h-4 w-20 rounded-full bg-[#020a1c]/55 blur-md" />
 
               <motion.div
                 animate={
                   isSnowman
-                    ? { y: [0, -3, 0], rotate: [-1.5, 1.5, -1.5] }
+                    ? { y: [0, -3, 0], rotate: [-1.4, 1.4, -1.4] }
                     : { rotate: [-0.9, 0.9, -0.9] }
                 }
                 transition={{
@@ -675,15 +636,7 @@ export default function SnowyJourneyMap({
           );
         })}
 
-        {/* START SIGNPOST AT TOP OF SNOWY ROAD */}
-        <div className="absolute left-1/2 top-0 z-20 -translate-x-1/2">
-          <div className="royal-panel flex items-center gap-2.5 rounded-full px-5 py-2 text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#fde68a]">
-            <Compass className="h-4 w-4 text-[#f4c66a]" />
-            Christmas Eve Trail • Start Shift
-          </div>
-        </div>
-
-        {/* STAGE NODES + OPPOSITE-SIDE NORTH POLE SIGNPOSTS */}
+        {/* STAGE NODES + SPACIOUS OPPOSITE-SIDE LORE SIGNPOSTS */}
         {nodes.map(({ game, idx, x, y, stop }) => {
           const isLeft = idx % 2 === 0;
           const stars = starsByGame[game.id] || 0;
@@ -694,10 +647,10 @@ export default function SnowyJourneyMap({
 
           return (
             <div key={game.id}>
-              {/* Poster Card Anchored Right on the Road Bend */}
+              {/* Poster Card Anchored Right on the Snowy Bend */}
               <div
                 style={{
-                  left: `${(x / 1000) * 100}%`,
+                  left: `${(x / VIEW_W) * 100}%`,
                   top: `${y}px`,
                 }}
                 className="absolute z-20 -translate-x-1/2 -translate-y-1/2 hover:z-30"
@@ -716,19 +669,19 @@ export default function SnowyJourneyMap({
                 />
               </div>
 
-              {/* Opposite-Side Glowing Winter Signpost / Lore Plaque */}
+              {/* Spacious Opposite-Side Lore Plaque */}
               <motion.div
-                initial={{ opacity: 0, x: isLeft ? 24 : -24 }}
+                initial={{ opacity: 0, x: isLeft ? 28 : -28 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, amount: 0.35 }}
                 transition={{ duration: 0.55 }}
                 style={{
-                  left: isLeft ? "75.5%" : "24.5%",
+                  left: isLeft ? "78%" : "22%",
                   top: `${y}px`,
                 }}
-                className="pointer-events-none absolute z-20 w-[265px] -translate-x-1/2 -translate-y-1/2 lg:w-[295px]"
+                className="pointer-events-none absolute z-20 w-[275px] -translate-x-1/2 -translate-y-1/2 lg:w-[310px]"
               >
-                <div className="royal-panel relative overflow-hidden rounded-2xl p-4 text-left">
+                <div className="royal-panel relative overflow-hidden rounded-2xl p-5 text-left">
                   <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-[#fff3d1]/80 to-transparent" />
                   <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.18em] text-[#f4c66a]">
                     <span className="inline-flex items-center gap-1.5">
@@ -739,7 +692,7 @@ export default function SnowyJourneyMap({
                   <p className="font-christmas text-base font-black text-[#fff9eb]">
                     {stop.zone}
                   </p>
-                  <p className="font-poetic mt-1 text-base italic leading-snug text-sky-100/90">
+                  <p className="font-poetic mt-1.5 text-base italic leading-snug text-sky-100/90">
                     &ldquo;{stop.note}&rdquo;
                   </p>
                 </div>
@@ -748,35 +701,45 @@ export default function SnowyJourneyMap({
           );
         })}
 
-        {/* FINISH MILESTONE AT BOTTOM OF THE SNOWY PATH */}
-        <div
+        {/* SANTA SHOWING ICY "THE END" SIGNPOST AT THE BOTTOM */}
+        <motion.div
+          initial={{ opacity: 0, y: 24, scale: 0.94 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.7 }}
           style={{ top: `${FINISH_Y}px` }}
-          className="absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
+          className="absolute left-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
         >
-          <div className="royal-panel flex items-center gap-3.5 rounded-full px-6 py-3 shadow-[0_14px_40px_rgba(2,10,28,0.85)]">
-            <Trophy className="h-5 w-5 text-[#f4c66a]" />
-            <div className="text-left">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#f4c66a]">
-                North Pole Summit
-              </p>
-              <p className="text-xs font-bold text-[#fff9eb]">
-                {totalStars} / {maxStars} Holiday Stars Collected
-              </p>
-            </div>
+          <div className="pointer-events-none relative h-[230px] w-auto lg:h-[260px]">
+            <div className="absolute inset-x-10 bottom-4 h-16 rounded-full bg-amber-300/30 blur-3xl" />
+            <RoadsideProp
+              src="/images/end-santa.png"
+              alt="Santa Claus showing an icy THE END signpost"
+              className="relative z-10 h-full w-auto object-contain drop-shadow-[0_14px_26px_rgba(2,10,28,0.85)]"
+            />
           </div>
-        </div>
+
+          <div className="royal-panel -mt-2 flex items-center gap-2.5 rounded-full px-5 py-2 text-xs font-bold text-[#fff9eb]">
+            <Trophy className="h-4 w-4 text-[#f4c66a]" />
+            <span>
+              {totalStars} / {maxStars} Holiday Stars Collected
+            </span>
+          </div>
+        </motion.div>
       </div>
 
-      {/* ==================== MOBILE VERTICAL SNOWY ROAD MAP ==================== */}
-      <div className="relative mx-auto flex max-w-sm flex-col items-center gap-10 py-4 md:hidden">
-        {/* Fluffy Vertical Snowy Road Behind Cards */}
-        <div className="pointer-events-none absolute bottom-10 top-6 left-1/2 z-0 w-12 -translate-x-1/2 rounded-full border-4 border-white bg-gradient-to-b from-white via-sky-100 to-white shadow-[0_0_28px_rgba(2,12,32,0.85)]">
-          <div className="mx-auto h-full w-1 border-l-4 border-dashed border-[#f59e0b]" />
-        </div>
+      {/* ==================== MOBILE SMOOTH SNOWY PATH ==================== */}
+      <div className="relative mx-auto flex max-w-sm flex-col items-center gap-12 py-4 md:hidden">
+        {/* Clean Smooth Snowy Road Behind Cards */}
+        <div className="pointer-events-none absolute bottom-32 top-36 left-1/2 z-0 w-14 -translate-x-1/2 rounded-full border-4 border-white bg-gradient-to-b from-white via-sky-100 to-white shadow-[0_0_28px_rgba(2,12,32,0.85)]" />
 
-        <div className="royal-panel relative z-10 flex items-center gap-2 rounded-full px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#fde68a]">
-          <Compass className="h-3.5 w-3.5 text-[#f4c66a]" />
-          Christmas Eve Trail
+        {/* Mobile Aditya START Signpost */}
+        <div className="relative z-10 h-44 w-auto">
+          <RoadsideProp
+            src="/images/start-aditya.png"
+            alt="Aditya pointing at an icy START signpost"
+            className="h-full w-auto object-contain drop-shadow-[0_12px_20px_rgba(2,10,28,0.85)]"
+          />
         </div>
 
         {nodes.map(({ game, idx, stop }) => {
@@ -789,7 +752,7 @@ export default function SnowyJourneyMap({
 
           return (
             <div key={game.id} className="relative z-10 flex w-full flex-col items-center">
-              <span className="mb-2 rounded-full border border-[#f4c66a]/70 bg-[#061634]/95 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#fde68a]">
+              <span className="mb-2.5 rounded-full border border-[#f4c66a]/70 bg-[#061634]/95 px-3.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#fde68a]">
                 {stop.time} • {stop.zone}
               </span>
               <JourneyPosterCard
@@ -805,10 +768,9 @@ export default function SnowyJourneyMap({
                 onOpenLobby={() => onOpenLobby(game)}
               />
 
-              {/* Roadside Tree / Snowman standing between stops on Mobile */}
               {idx < nodes.length - 1 && (
                 <div
-                  className={`pointer-events-none mt-4 flex w-full items-center px-6 ${
+                  className={`pointer-events-none mt-5 flex w-full items-center px-4 ${
                     isSnowmanNext ? "justify-end" : "justify-start"
                   }`}
                 >
@@ -823,9 +785,19 @@ export default function SnowyJourneyMap({
           );
         })}
 
-        <div className="royal-panel relative z-10 flex items-center gap-2.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#fff9eb]">
-          <Trophy className="h-4 w-4 text-[#f4c66a]" />
-          {totalStars} / {maxStars} Stars Collected
+        {/* Mobile Santa THE END Signpost */}
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="h-48 w-auto">
+            <RoadsideProp
+              src="/images/end-santa.png"
+              alt="Santa Claus showing an icy THE END signpost"
+              className="h-full w-auto object-contain drop-shadow-[0_12px_20px_rgba(2,10,28,0.85)]"
+            />
+          </div>
+          <div className="royal-panel -mt-1 flex items-center gap-2 rounded-full px-5 py-2 text-xs font-bold text-[#fff9eb]">
+            <Trophy className="h-4 w-4 text-[#f4c66a]" />
+            {totalStars} / {maxStars} Stars Collected
+          </div>
         </div>
       </div>
     </section>
