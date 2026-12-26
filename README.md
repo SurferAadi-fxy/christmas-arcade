@@ -1,16 +1,13 @@
-# React + Vite
+# Santa's Christmas Eve Shift 🎄
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Hey! This is my first big web project—a 3D Christmas arcade hub I built with a lot of trial, error, and fun.
 
-Currently, two official plugins are available:
+I started with a snowy North Pole map and ended up adding a **Snowman Hub**, a **Santa's Tales** story library, and **7 playable stages** (Workshop Rush, North Pole Siege, Shortest Route, Sleigh Drift, Chimney Drop, Rooftop Grapple, and a Retro ASCII Arcade finale).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Built With
+- React + Vite
+- Three.js
+- Tailwind CSS & Motion
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Honest Note
+Right now it plays best on a laptop or desktop screen. Mobile framing, touch controls, and 3D performance still need polish—so deploying a live link and upgrading mobile play are next.
