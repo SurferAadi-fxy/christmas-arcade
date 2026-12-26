@@ -23,6 +23,7 @@ import ShortestRoute3D from "./games/ShortestRoute3D";
 import SleighDrift3D from "./games/SleighDrift3D";
 import ChimneyDrop3D from "./games/ChimneyDrop3D";
 import RooftopGrapple3D from "./games/RooftopGrapple3D";
+import RetroArcadeCabinet3D from "./games/RetroArcadeCabinet3D";
 
 const PLAYABLE_IDS = new Set([
   "workshop-rush",
@@ -31,6 +32,7 @@ const PLAYABLE_IDS = new Set([
   "sleigh-drift",
   "chimney-drop",
   "rooftop-grapple",
+  "retro-ascii",
 ]);
 
 const FULL_3D_IDS = new Set([
@@ -38,7 +40,9 @@ const FULL_3D_IDS = new Set([
   "north-pole-siege",
   "shortest-route",
   "sleigh-drift",
+  "chimney-drop",
   "rooftop-grapple",
+  "retro-ascii",
 ]);
 
 export default function App() {
@@ -183,6 +187,9 @@ if (activeSession.game.id === "sleigh-drift") {
 }
 if (activeSession.game.id === "chimney-drop") {
   return <ChimneyDrop3D key="chimney-drop" {...commonProps} />;
+}
+if (activeSession.game.id === "retro-ascii") {
+  return <RetroArcadeCabinet3D key="retro-ascii" {...commonProps} />;
 }
 if (activeSession.game.id === "rooftop-grapple") {
   return <RooftopGrapple3D key="rooftop-grapple" {...commonProps} />;
