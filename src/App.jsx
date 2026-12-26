@@ -24,6 +24,7 @@ import SleighDrift3D from "./games/SleighDrift3D";
 import ChimneyDrop3D from "./games/ChimneyDrop3D";
 import RooftopGrapple3D from "./games/RooftopGrapple3D";
 import RetroArcadeCabinet3D from "./games/RetroArcadeCabinet3D";
+import MusicPlayer from "./MusicPlayer";
 
 const PLAYABLE_IDS = new Set([
   "workshop-rush",
@@ -199,8 +200,9 @@ return <GameStagePlaceholder key="stage" {...commonProps} />;
 
   return (
     <div className="relative min-h-screen text-slate-100">
-      <ChristmasWorldBg intensity={appState.settings.snowIntensity} />
 
+      <ChristmasWorldBg intensity={appState.settings.snowIntensity} />
+      <MusicPlayer/>
       {showIntro && (
         <ChristmasIntro
           settings={appState.settings}
