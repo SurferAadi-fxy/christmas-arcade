@@ -95,7 +95,7 @@ function createBrickTexture() {
   c.height = 256;
   const ctx = c.getContext("2d");
 
-  ctx.fillStyle = "#cbd5e1"; // mortar
+  ctx.fillStyle = "#cbd5e1";
   ctx.fillRect(0, 0, 256, 256);
 
   const bh = 32;
@@ -124,11 +124,9 @@ function createTownGroundTexture() {
   c.height = 512;
   const ctx = c.getContext("2d");
 
-  // Snowy suburban yards
   ctx.fillStyle = "#dbeafe";
   ctx.fillRect(0, 0, 512, 512);
 
-  // Soft snow drifts
   for (let i = 0; i < 36; i++) {
     const x = (i * 137) % 512;
     const y = (i * 89) % 512;
@@ -142,7 +140,6 @@ function createTownGroundTexture() {
     ctx.fill();
   }
 
-  // Two plowed cobblestone snowy winter streets running along the neighborhood
   [172, 340].forEach((cx) => {
     ctx.fillStyle = "#1e3a5f";
     ctx.fillRect(cx - 28, 0, 56, 512);
@@ -178,7 +175,6 @@ function createMidnightTownSkyTexture() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 512);
 
-  // Soft Northern Lights
   const aur = ctx.createLinearGradient(80, 40, 940, 240);
   aur.addColorStop(0, "rgba(52, 211, 153, 0)");
   aur.addColorStop(0.32, "rgba(52, 211, 153, 0.36)");
@@ -202,7 +198,6 @@ function createMidnightTownSkyTexture() {
     ctx.fill();
   }
 
-  // Full Winter Moon
   const moonGlow = ctx.createRadialGradient(780, 115, 18, 780, 115, 125);
   moonGlow.addColorStop(0, "rgba(254, 249, 195, 1)");
   moonGlow.addColorStop(0.38, "rgba(254, 240, 138, 0.4)");
@@ -224,7 +219,6 @@ const SLEIGH_Z = 3.2;
 const CHIMNEY_TOP_Y = 5.3;
 const GRAVITY = 28;
 const INITIAL_VY = -2.2;
-// Exact fall time from sleigh release (y = 9.8) to chimney mouth (y = 5.3)
 const DROP_START_Y = SLEIGH_Y - 0.8;
 const FALL_DIST = DROP_START_Y - CHIMNEY_TOP_Y;
 const FALL_TIME =
@@ -241,6 +235,7 @@ function getSectorConfig(sector) {
       maxWind: 2.2,
       blazingChance: 0.14,
       vipChance: 0.22,
+      twinChance: 0,
     };
   }
   if (sector === 2) {
@@ -251,6 +246,7 @@ function getSectorConfig(sector) {
       maxWind: 4.5,
       blazingChance: 0.22,
       vipChance: 0.26,
+      twinChance: 0.42,
     };
   }
   if (sector === 3) {
@@ -261,6 +257,7 @@ function getSectorConfig(sector) {
       maxWind: 6.8,
       blazingChance: 0.28,
       vipChance: 0.3,
+      twinChance: 0.58,
     };
   }
   return {
@@ -270,6 +267,7 @@ function getSectorConfig(sector) {
     maxWind: Math.min(8.5, 4.0 + sector * 0.8),
     blazingChance: Math.min(0.34, 0.2 + sector * 0.02),
     vipChance: 0.28,
+    twinChance: 0.62,
   };
 }
 
@@ -300,7 +298,7 @@ export default function ChimneyDrop3D({
     slowMoCharge: 25,
     slowMoTimer: 0,
     windX: 0,
-    lockedOnType: null, // null | 'normal' | 'vip' | 'blazing'
+    lockedOnType: null,
     banner: `Sector ${initialSector} • ${getSectorConfig(initialSector).name}`,
     bannerTone: "gold",
     bannerTimer: 2.4,
@@ -398,7 +396,6 @@ export default function ChimneyDrop3D({
     warmTownGlow.position.set(-14, 18, -16);
     scene.add(warmTownGlow);
 
-    // Pre-allocated FX Flash Light (repositioned on chimney hits!)
     const hitFxLight = new THREE.PointLight(0xfde047, 0, 18);
     hitFxLight.position.set(0, 6, 0);
     scene.add(hitFxLight);
@@ -428,7 +425,7 @@ export default function ChimneyDrop3D({
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // 4. PLAYER SLEIGH & REINDEER RIG
+    // 4. PLAYER SLEIGH, SANTA & REINDEER RIG
     const sleighRig = new THREE.Group();
     sleighRig.position.set(0, SLEIGH_Y, SLEIGH_Z);
     const sleighLantern = new THREE.PointLight(0xfde68a, 14, 22);
@@ -448,6 +445,7 @@ export default function ChimneyDrop3D({
       reticleOuter: new THREE.RingGeometry(1.45, 1.82, 32),
       reticleInner: new THREE.CircleGeometry(0.32, 18),
       arcDot: new THREE.SphereGeometry(0.16, 8, 8),
+      trailSpark: new THREE.OctahedronGeometry(0.16, 0),
       smokePuff: new THREE.SphereGeometry(0.38, 8, 8),
       particle: new THREE.BoxGeometry(0.24, 0.24, 0.24),
     };
@@ -567,7 +565,7 @@ export default function ChimneyDrop3D({
     };
     let modelsReady = false;
 
-    const neighborhoodRows = []; // Each row holds houses, props & 1 active chimney target
+    const neighborhoodRows = [];
     const fallingGifts = [];
     const smokePuffs = [];
     const particles = [];
@@ -597,8 +595,33 @@ export default function ChimneyDrop3D({
             (Math.random() - 0.5) * speed
           ),
           life: 1,
+          decay: 0.036,
+          gravity: 0.015,
         });
       }
+    };
+    const spawnGiftTrailSpark = (pos, isSlow) => {
+      const m = new THREE.Mesh(
+        sharedGeo.trailSpark,
+        isSlow ? sharedMat.particleCyan : sharedMat.particleGold
+      );
+      m.position.set(
+        pos.x + (Math.random() - 0.5) * 0.3,
+        pos.y + 0.15,
+        pos.z + (Math.random() - 0.5) * 0.3
+      );
+      scene.add(m);
+      particles.push({
+        mesh: m,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.04,
+          0.03 + Math.random() * 0.04,
+          (Math.random() - 0.5) * 0.04
+        ),
+        life: 0.85,
+        decay: 0.045,
+        gravity: 0.001,
+      });
     };
 
     const flashHitLight = (pos, hex, intensity = 22, dur = 0.22) => {
@@ -634,7 +657,7 @@ export default function ChimneyDrop3D({
         victory: g.victory,
       });
     };
-// Build a textured 3D brick chimney mounted cleanly atop a house roof
+
     const buildChimneyTower = (type) => {
       const cGroup = new THREE.Group();
 
@@ -670,32 +693,52 @@ export default function ChimneyDrop3D({
       const rowGroup = new THREE.Group();
       rowGroup.position.set(0, 0, spawnZ);
 
-      // Pick 1 lane for the active chimney target (avoid repeating the exact same lane 3 times)
-      let targetLane = Math.floor(Math.random() * 3);
-      if (targetLane === lastTargetLane && Math.random() < 0.65) {
-        targetLane = (targetLane + 1 + Math.floor(Math.random() * 2)) % 3;
+      // Pick primary chimney lane (avoid repeating exact same lane too often)
+      let lane1 = Math.floor(Math.random() * 3);
+      if (lane1 === lastTargetLane && Math.random() < 0.65) {
+        lane1 = (lane1 + 1 + Math.floor(Math.random() * 2)) % 3;
       }
-      lastTargetLane = targetLane;
+      lastTargetLane = lane1;
 
-      const roll = Math.random();
-      const targetType =
-        roll < sectorCfg.blazingChance
-          ? "blazing"
-          : roll < sectorCfg.blazingChance + sectorCfg.vipChance
-          ? "vip"
-          : "normal";
+      // Sector 2+ can spawn twin-chimney rows (VIP + Blazing trap OR Normal + VIP double-drop!)
+      const isTwinRow = Math.random() < (sectorCfg.twinChance || 0);
+      const laneAssignments = new Map();
 
-      let targetData = null;
+      if (isTwinRow) {
+        const otherLanes = [0, 1, 2].filter((l) => l !== lane1);
+        const lane2 = otherLanes[Math.floor(Math.random() * otherLanes.length)];
+
+        if (Math.random() < 0.55) {
+          // High-stakes pair: Golden VIP right next to a Blazing fireplace!
+          laneAssignments.set(lane1, "vip");
+          laneAssignments.set(lane2, "blazing");
+        } else {
+          // Double-delivery opportunity: Normal + Golden VIP!
+          laneAssignments.set(lane1, "normal");
+          laneAssignments.set(lane2, "vip");
+        }
+      } else {
+        const roll = Math.random();
+        const type1 =
+          roll < sectorCfg.blazingChance
+            ? "blazing"
+            : roll < sectorCfg.blazingChance + sectorCfg.vipChance
+            ? "vip"
+            : "normal";
+        laneAssignments.set(lane1, type1);
+      }
+
+      const targets = [];
+      let totalDeliverables = 0;
 
       LANE_X.forEach((lx, idx) => {
-        const isTarget = idx === targetLane;
+        const assignedType = laneAssignments.get(idx) || null;
         const houseHolder = new THREE.Group();
         houseHolder.position.set(lx, 0, 0);
 
         if (templates.houses.length > 0) {
           const picked =
             templates.houses[Math.floor(Math.random() * templates.houses.length)].clone(true);
-          // Slight natural rotation so houses look charmingly arranged
           picked.rotation.y = idx === 0 ? 0.25 : idx === 2 ? -0.25 : 0;
           houseHolder.add(picked);
         } else {
@@ -707,7 +750,6 @@ export default function ChimneyDrop3D({
           houseHolder.add(fallback);
         }
 
-        // Front yard tree, lamp post, or snowman
         if (templates.tree && Math.random() < 0.72) {
           const tr = templates.tree.clone(true);
           tr.scale.multiplyScalar(0.8 + Math.random() * 0.25);
@@ -719,29 +761,28 @@ export default function ChimneyDrop3D({
           lm.position.set(idx === 0 ? 3.2 : -3.2, 0, 1.9);
           houseHolder.add(lm);
         }
-        if (templates.snowman && !isTarget && Math.random() < 0.45) {
+        if (templates.snowman && !assignedType && Math.random() < 0.45) {
           const sm = templates.snowman.clone(true);
           sm.position.set(0, 0, 3.0);
           houseHolder.add(sm);
         }
 
-        if (isTarget) {
-          const chimney = buildChimneyTower(targetType);
+        if (assignedType) {
+          const chimney = buildChimneyTower(assignedType);
           houseHolder.add(chimney.group);
-          targetData = {
+          if (assignedType !== "blazing") totalDeliverables++;
+          targets.push({
             laneX: lx,
-            type: targetType,
+            type: assignedType,
             delivered: false,
-            missedChecked: false,
             ring: chimney.ring,
             smokeCooldown: Math.random() * 0.4,
-          };
+          });
         }
 
         rowGroup.add(houseHolder);
       });
 
-      // Outer border forest pines along far left & right edges
       if (templates.tree) {
         [-15.2, 15.2].forEach((fx) => {
           const borderTree = templates.tree.clone(true);
@@ -754,13 +795,17 @@ export default function ChimneyDrop3D({
       scene.add(rowGroup);
       neighborhoodRows.push({
         group: rowGroup,
-        target: targetData,
+        targets,
+        totalDeliverables,
+        deliverablesDelivered: 0,
+        missedChecked: false,
       });
     };
 
-    // Load all real .glb models concurrently (including your 3 new ones!)
+    // Load all real .glb models concurrently (including Santa seated in the sleigh!)
     Promise.all([
       loadGameModel("/models/santa-sleigh.glb", 1.85, Math.PI),
+      loadGameModel("/models/santa.glb", 1.38, Math.PI),
       loadGameModel("/models/reindeer.glb", 1.65, Math.PI),
       loadGameModel("/models/snow-house.glb", 4.45, 0),
       loadGameModel("/models/snow-house-2.glb", 4.45, 0),
@@ -774,6 +819,7 @@ export default function ChimneyDrop3D({
     ]).then(
       ([
         sleighModel,
+        santaModel,
         reindeerModel,
         snowHouse1,
         snowHouse2,
@@ -787,7 +833,6 @@ export default function ChimneyDrop3D({
       ]) => {
         if (!isMounted) return;
 
-        // Assemble Santa's Sleigh + Reindeer Flight Rig
         if (sleighModel) {
           sleighModel.position.set(0, 0, 0.75);
           sleighVisual.add(sleighModel);
@@ -798,6 +843,12 @@ export default function ChimneyDrop3D({
           );
           fallback.position.set(0, 0.45, 0.6);
           sleighVisual.add(fallback);
+        }
+
+        // Seat Santa right inside the sleigh cockpit!
+        if (santaModel) {
+          santaModel.position.set(0, 0.42, 0.85);
+          sleighVisual.add(santaModel);
         }
 
         if (reindeerModel) {
@@ -814,7 +865,6 @@ export default function ChimneyDrop3D({
           });
         }
 
-        // Register all successfully loaded house variants (Snow House 1, Snow House 2, Gingerbread House)
         if (snowHouse1) templates.houses.push(snowHouse1);
         if (snowHouse2) templates.houses.push(snowHouse2);
         if (gingerHouse) templates.houses.push(gingerHouse);
@@ -826,7 +876,6 @@ export default function ChimneyDrop3D({
         templates.lamp = lampModel;
         templates.snowman = snowmanModel;
 
-        // Pre-populate the cozy street ahead so the neighborhood starts lush immediately
         spawnNeighborhoodRow(-26);
         spawnNeighborhoodRow(-52);
         spawnNeighborhoodRow(-78);
@@ -864,10 +913,9 @@ export default function ChimneyDrop3D({
       const g = gameRef.current;
       if (g.over || !modelsReady || dropCooldown > 0) return;
 
-      dropCooldown = 0.28;
+      dropCooldown = 0.25;
       playChimneySfx("drop", settings);
 
-      // Primarily drop your new gift-box.glb, mixing in occasional Teddy Bears & Toy Trains!
       const roll = Math.random();
       let mesh = null;
       if (roll < 0.72 && templates.giftBox) {
@@ -894,6 +942,7 @@ export default function ChimneyDrop3D({
         vx: 0,
         vy: INITIAL_VY,
         ax: effectiveWind * 0.85,
+        trailTimer: 0.02,
         sinkingRow: null,
         sinkTimer: 0,
       });
@@ -976,7 +1025,6 @@ export default function ChimneyDrop3D({
         if (fxLightTimer <= 0) hitFxLight.intensity = 0;
       }
 
-      // Compute smooth shifting Arctic Crosswind
       windPhase += dt * (0.45 + g.sector * 0.12);
       g.windX = slowActive ? 0 : Math.sin(windPhase) * sectorCfg.maxWind * diffMult;
 
@@ -986,13 +1034,12 @@ export default function ChimneyDrop3D({
           : 0;
 
       if (modelsReady && !g.over) {
-        // Scroll snowy street ground texture
         groundTex.offset.y += activeTownSpeed * dt * 0.043;
 
         // Smooth Sleigh Steering
         const steer = (inputRef.current.right ? 1 : 0) - (inputRef.current.left ? 1 : 0);
-        const targetVx = steer * 15.5;
-        sleighVx = THREE.MathUtils.lerp(sleighVx, targetVx, 1 - Math.exp(-11 * dt));
+        const targetVx = steer * 15.8;
+        sleighVx = THREE.MathUtils.lerp(sleighVx, targetVx, 1 - Math.exp(-11.5 * dt));
         sleighX = THREE.MathUtils.clamp(sleighX + sleighVx * dt, -9.4, 9.4);
 
         sleighRig.position.x = sleighX;
@@ -1008,7 +1055,7 @@ export default function ChimneyDrop3D({
           0.14
         );
 
-        // Compute Exact Lead-Aiming Reticle Position & Curved 3D Drop Arc
+        // Compute Exact Lead-Aiming Reticle & Curved 3D Drop Arc
         const windAccel = g.windX * 0.85;
         const landX = sleighX + 0.5 * windAccel * FALL_TIME * FALL_TIME;
         const leadZ = SLEIGH_Z - activeTownSpeed * FALL_TIME;
@@ -1026,16 +1073,19 @@ export default function ChimneyDrop3D({
           );
         }
 
-        // Check if Reticle is Locked Onto an Approaching Chimney
+        // Check Closest Chimney Lock-On Across All Targets (Supports Twin Rows!)
         let lockedType = null;
+        let bestDist = slowActive ? 2.4 : 1.95;
         for (let i = 0; i < neighborhoodRows.length; i++) {
           const row = neighborhoodRows[i];
-          const t = row.target;
-          if (!t || t.delivered) continue;
-          const dist = Math.hypot(t.laneX - landX, row.group.position.z - leadZ);
-          if (dist < (slowActive ? 2.4 : 1.95)) {
-            lockedType = t.type;
-            break;
+          for (let j = 0; j < row.targets.length; j++) {
+            const t = row.targets[j];
+            if (t.delivered) continue;
+            const dist = Math.hypot(t.laneX - landX, row.group.position.z - leadZ);
+            if (dist < bestDist) {
+              bestDist = dist;
+              lockedType = t.type;
+            }
           }
         }
         g.lockedOnType = lockedType;
@@ -1052,6 +1102,7 @@ export default function ChimneyDrop3D({
           sharedMat.reticleMat.color.setHex(0x38bdf8);
           sharedMat.arcDotMat.color.setHex(0xfde68a);
         }
+
         // Spawn New Neighborhood Rows
         spawnDistAccum += activeTownSpeed * dt;
         const rowSpacing = Math.max(21, 27 - g.sector * 1.4);
@@ -1060,20 +1111,18 @@ export default function ChimneyDrop3D({
           spawnNeighborhoodRow(-88);
         }
 
-        // Scroll Neighborhood Rows, Emit Chimney Smoke & Check Missed Chimneys
+        // Scroll Neighborhood Rows, Emit Chimney Smoke & Check Missed Rows
         for (let i = neighborhoodRows.length - 1; i >= 0; i--) {
           const row = neighborhoodRows[i];
           row.group.position.z += activeTownSpeed * dt;
 
-          const tgt = row.target;
-          if (tgt) {
-            // Pulse active chimney ring
+          for (let j = 0; j < row.targets.length; j++) {
+            const tgt = row.targets[j];
             if (!tgt.delivered) {
-              const pulse = 1 + Math.sin(now * 0.008 + i) * 0.1;
+              const pulse = 1 + Math.sin(now * 0.008 + i + j) * 0.1;
               tgt.ring.scale.setScalar(pulse);
             }
 
-            // Emit rising 3D smoke puffs (or fiery sparks for blazing chimneys)
             tgt.smokeCooldown -= dt;
             if (tgt.smokeCooldown <= 0 && row.group.position.z > -65 && row.group.position.z < 12) {
               tgt.smokeCooldown = tgt.type === "blazing" ? 0.14 : 0.34;
@@ -1093,25 +1142,25 @@ export default function ChimneyDrop3D({
                 life: 1.0,
               });
             }
+          }
 
-            // Check if a required delivery chimney passed behind the sleigh undelivered
-            if (
-              !tgt.delivered &&
-              !tgt.missedChecked &&
-              tgt.type !== "blazing" &&
-              row.group.position.z > SLEIGH_Z + 4.4
-            ) {
-              tgt.missedChecked = true;
-              g.hearts--;
-              g.combo = 0;
-              shake = 0.35;
-              playChimneySfx("miss", settings);
-              setBanner("MISSED CHIMNEY! WATCH THE DROP SIGHT!", "rose", 1.4);
-              if (g.hearts <= 0) {
-                g.over = true;
-                g.victory = false;
-                syncHud();
-              }
+          // Only penalize a row if it had deliverable chimney(s) and NONE were delivered
+          if (
+            !row.missedChecked &&
+            row.totalDeliverables > 0 &&
+            row.deliverablesDelivered === 0 &&
+            row.group.position.z > SLEIGH_Z + 4.4
+          ) {
+            row.missedChecked = true;
+            g.hearts--;
+            g.combo = 0;
+            shake = 0.35;
+            playChimneySfx("miss", settings);
+            setBanner("MISSED CHIMNEY! WATCH THE DROP SIGHT!", "rose", 1.4);
+            if (g.hearts <= 0) {
+              g.over = true;
+              g.victory = false;
+              syncHud();
             }
           }
 
@@ -1121,11 +1170,10 @@ export default function ChimneyDrop3D({
           }
         }
 
-        // Update Falling 3D Gifts & Check Chimney Landings
+        // Update Falling 3D Gifts, Stardust Trails & Chimney Landings
         for (let i = fallingGifts.length - 1; i >= 0; i--) {
           const fg = fallingGifts[i];
 
-          // Sinking smoothly down inside a caught chimney!
           if (fg.sinkingRow) {
             fg.sinkTimer -= dt;
             fg.mesh.position.z += activeTownSpeed * dt;
@@ -1145,98 +1193,119 @@ export default function ChimneyDrop3D({
           fg.mesh.rotation.x += dt * 2.8;
           fg.mesh.rotation.y += dt * 3.4;
 
-          // Check Chimney Catch Plane
+          // Emit glowing golden/cyan stardust trail behind every falling present!
+          fg.trailTimer -= dt;
+          if (fg.trailTimer <= 0) {
+            fg.trailTimer = 0.042;
+            spawnGiftTrailSpark(fg.mesh.position, slowActive);
+          }
+
+          // Check Chimney Catch Plane Across All Targets in Each Row
           if (fg.mesh.position.y <= CHIMNEY_TOP_Y + 0.35 && fg.mesh.position.y >= CHIMNEY_TOP_Y - 1.2) {
             let caught = false;
             const catchRadius = slowActive ? 2.45 : 1.95;
 
-            for (let rIdx = 0; rIdx < neighborhoodRows.length; rIdx++) {
+            for (let rIdx = 0; rIdx < neighborhoodRows.length && !caught; rIdx++) {
               const row = neighborhoodRows[rIdx];
-              const tgt = row.target;
-              if (!tgt || tgt.delivered) continue;
+              for (let tIdx = 0; tIdx < row.targets.length; tIdx++) {
+                const tgt = row.targets[tIdx];
+                if (tgt.delivered) continue;
 
-              const dist = Math.hypot(
-                fg.mesh.position.x - tgt.laneX,
-                fg.mesh.position.z - row.group.position.z
-              );
-              if (dist <= catchRadius) {
-                tgt.delivered = true;
-                tgt.ring.material = sharedMat.ringDelivered;
-                caught = true;
-
-                const impactPos = new THREE.Vector3(
-                  tgt.laneX,
-                  CHIMNEY_TOP_Y + 0.4,
-                  row.group.position.z
+                const dist = Math.hypot(
+                  fg.mesh.position.x - tgt.laneX,
+                  fg.mesh.position.z - row.group.position.z
                 );
+                if (dist <= catchRadius) {
+                  tgt.delivered = true;
+                  tgt.ring.material = sharedMat.ringDelivered;
+                  caught = true;
 
-                if (tgt.type === "blazing") {
-                  // Dropped into a blazing fire chimney!
-                  g.hearts--;
-                  g.combo = 0;
-                  shake = 0.5;
-                  playChimneySfx("scorch", settings);
-                  flashHitLight(impactPos, 0xef4444, 24, 0.25);
-                  spawnBurst(impactPos, sharedMat.particleRed, 24, 0.48);
-                  setBanner("FIREPLACE LIT! GIFT SCORCHED! -1 HEART", "rose", 1.6);
-                  scene.remove(fg.mesh);
-                  fallingGifts.splice(i, 1);
+                  const impactPos = new THREE.Vector3(
+                    tgt.laneX,
+                    CHIMNEY_TOP_Y + 0.4,
+                    row.group.position.z
+                  );
 
-                  if (g.hearts <= 0) {
-                    g.over = true;
-                    g.victory = false;
-                    syncHud();
-                  }
-                } else {
-                  // Successful Chimney Delivery!
-                  const isBullseye = dist < 0.85;
-                  const isVip = tgt.type === "vip";
-                  g.combo++;
-                  g.deliveredInSector++;
+                  if (tgt.type === "blazing") {
+                    g.hearts--;
+                    g.combo = 0;
+                    shake = 0.5;
+                    playChimneySfx("scorch", settings);
+                    flashHitLight(impactPos, 0xef4444, 24, 0.25);
+                    spawnBurst(impactPos, sharedMat.particleRed, 24, 0.48);
+                    setBanner("FIREPLACE LIT! GIFT SCORCHED! -1 HEART", "rose", 1.6);
+                    scene.remove(fg.mesh);
+                    fallingGifts.splice(i, 1);
 
-                  const basePts = isVip ? 450 : 200;
-                  const bullBonus = isBullseye ? 100 : 0;
-                  const mult = slowActive ? 2 : 1;
-                  const pts = (basePts + bullBonus + Math.min(15, g.combo) * 25) * mult;
-                  g.score += pts;
+                    if (g.hearts <= 0) {
+                      g.over = true;
+                      g.victory = false;
+                      syncHud();
+                    }
+                  } else {
+                    const isBullseye = dist < 0.85;
+                    const isVip = tgt.type === "vip";
+                    g.combo++;
+                    g.deliveredInSector++;
+                    row.deliverablesDelivered++;
 
-                  if (!slowActive) {
-                    g.slowMoCharge = Math.min(
-                      100,
-                      g.slowMoCharge + (isVip ? 26 : 16)
+                    const isTwinSweep =
+                      row.totalDeliverables >= 2 &&
+                      row.deliverablesDelivered >= row.totalDeliverables;
+
+                    const basePts = isVip ? 450 : 200;
+                    const bullBonus = isBullseye ? 100 : 0;
+                    const twinBonus = isTwinSweep ? 250 : 0;
+                    const mult = slowActive ? 2 : 1;
+                    const pts =
+                      (basePts + bullBonus + twinBonus + Math.min(15, g.combo) * 25) * mult;
+                    g.score += pts;
+
+                    if (!slowActive) {
+                      g.slowMoCharge = Math.min(
+                        100,
+                        g.slowMoCharge + (isVip ? 26 : 16) + (isTwinSweep ? 14 : 0)
+                      );
+                    }
+
+                    playChimneySfx(isVip || isTwinSweep ? "vip" : "deliver", settings);
+                    flashHitLight(
+                      impactPos,
+                      isVip || isTwinSweep ? 0xfde047 : 0x34d399,
+                      24,
+                      0.22
                     );
+                    spawnBurst(
+                      impactPos,
+                      isVip || isTwinSweep
+                        ? sharedMat.particleGold
+                        : sharedMat.particleEmerald,
+                      isVip || isTwinSweep ? 28 : 18,
+                      0.44
+                    );
+                    setBanner(
+                      isTwinSweep
+                        ? `TWIN ROOF SWEEP! +${pts} PTS!`
+                        : `${isBullseye ? "BULLSEYE! " : ""}${
+                            isVip ? "VIP CHIMNEY " : ""
+                          }+${pts} PTS!`,
+                      isVip || isTwinSweep ? "gold" : "emerald",
+                      1.35
+                    );
+
+                    fg.mesh.position.set(tgt.laneX, CHIMNEY_TOP_Y + 0.2, row.group.position.z);
+                    fg.sinkingRow = row;
+                    fg.sinkTimer = 0.28;
+
+                    advanceSectorIfReady();
                   }
-
-                  playChimneySfx(isVip ? "vip" : "deliver", settings);
-                  flashHitLight(impactPos, isVip ? 0xfde047 : 0x34d399, 24, 0.22);
-                  spawnBurst(
-                    impactPos,
-                    isVip ? sharedMat.particleGold : sharedMat.particleEmerald,
-                    isVip ? 26 : 18,
-                    0.44
-                  );
-                  setBanner(
-                    `${isBullseye ? "BULLSEYE! " : ""}${
-                      isVip ? "VIP CHIMNEY " : ""
-                    }+${pts} PTS!`,
-                    isVip ? "gold" : "emerald",
-                    1.25
-                  );
-
-                  // Let the gift visibly sink straight down the chimney!
-                  fg.mesh.position.set(tgt.laneX, CHIMNEY_TOP_Y + 0.2, row.group.position.z);
-                  fg.sinkingRow = row;
-                  fg.sinkTimer = 0.28;
-
-                  advanceSectorIfReady();
+                  break;
                 }
-                break;
               }
             }
             if (caught) continue;
           }
 
-          // Hit the snowy street or roof (missed chimney)
           if (fg.mesh.position.y <= 0.4) {
             spawnBurst(fg.mesh.position.clone(), sharedMat.particleSnow, 10, 0.26);
             scene.remove(fg.mesh);
@@ -1257,7 +1326,7 @@ export default function ChimneyDrop3D({
       }
       camera.lookAt(sleighX * 0.3, 4.4, -7.5);
 
-      // Update Rising Smoke Puffs (blown gently sideways by live wind!)
+      // Update Rising Smoke Puffs
       for (let i = smokePuffs.length - 1; i >= 0; i--) {
         const sp = smokePuffs[i];
         sp.mesh.position.y += sp.vy * dt;
@@ -1272,7 +1341,7 @@ export default function ChimneyDrop3D({
         }
       }
 
-      // Falling 3D Snow (drifts sideways with the live Arctic Wind!)
+      // Falling 3D Snow
       const sArr = snowGeo.attributes.position.array;
       for (let i = 0; i < snowCount; i++) {
         sArr[i * 3] += g.windX * 0.6 * dt;
@@ -1285,14 +1354,14 @@ export default function ChimneyDrop3D({
       }
       snowGeo.attributes.position.needsUpdate = true;
 
-      // Update Celebration & Impact Particles
+      // Update Pooled Stardust Trail & Celebration Particles
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
-        pt.vel.y -= 0.015;
+        pt.vel.y -= pt.gravity;
         pt.mesh.position.add(pt.vel);
         pt.mesh.rotation.x += 0.16;
         pt.mesh.rotation.y += 0.16;
-        pt.life -= 0.036;
+        pt.life -= pt.decay;
         pt.mesh.scale.setScalar(Math.max(0.01, pt.life));
         if (pt.life <= 0) {
           scene.remove(pt.mesh);
@@ -1403,6 +1472,7 @@ export default function ChimneyDrop3D({
             {hud.score.toLocaleString()} PTS
           </span>
         </div>
+
         <button
           onClick={() =>
             onSaveCheckpoint(game.id, {
@@ -1432,7 +1502,7 @@ export default function ChimneyDrop3D({
               Approaching Snowy Rooftops...
             </p>
             <p className="mt-1 text-xs font-semibold text-sky-200">
-              Packing Gift Boxes, Snow Houses &amp; Brick Chimneys
+              Seating Santa, Packing Gift Boxes &amp; Lighting Brick Chimneys
             </p>
           </div>
         )}
