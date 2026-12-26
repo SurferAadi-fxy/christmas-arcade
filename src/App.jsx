@@ -17,19 +17,29 @@ import SnowyJourneyMap from "./components/SnowyJourneyMap";
 import GameLobby from "./components/GameLobby";
 import GameStagePlaceholder from "./components/GameStagePlaceholder";
 import SettingsModal from "./components/SettingsModal";
-import WorkshopRushGame from "./games/WorkshopRushGame";
+import WorkshopRush3D from "./games/WorkshopRush3D";
 import NorthPoleSiege3D from "./games/NorthPoleSiege3D";
+import ShortestRoute3D from "./games/ShortestRoute3D";
 import SleighDrift3D from "./games/SleighDrift3D";
 import ChimneyDropGame from "./games/ChimneyDropGame";
+import RooftopGrapple3D from "./games/RooftopGrapple3D";
 
 const PLAYABLE_IDS = new Set([
   "workshop-rush",
   "north-pole-siege",
+  "shortest-route",
   "sleigh-drift",
   "chimney-drop",
+  "rooftop-grapple",
 ]);
 
-const FULL_3D_IDS = new Set(["north-pole-siege", "sleigh-drift"]);
+const FULL_3D_IDS = new Set([
+  "workshop-rush",
+  "north-pole-siege",
+  "shortest-route",
+  "sleigh-drift",
+  "rooftop-grapple",
+]);
 
 export default function App() {
   const [appState, setAppState] = useState(loadAppState);
@@ -159,19 +169,25 @@ export default function App() {
       },
     };
 
-    if (activeSession.game.id === "workshop-rush") {
-      return <WorkshopRushGame key="workshop-rush" {...commonProps} />;
-    }
-    if (activeSession.game.id === "north-pole-siege") {
-      return <NorthPoleSiege3D key="north-pole-siege" {...commonProps} />;
-    }
-    if (activeSession.game.id === "sleigh-drift") {
-      return <SleighDrift3D key="sleigh-drift" {...commonProps} />;
-    }
-    if (activeSession.game.id === "chimney-drop") {
-      return <ChimneyDropGame key="chimney-drop" {...commonProps} />;
-    }
-    return <GameStagePlaceholder key="stage" {...commonProps} />;
+   if (activeSession.game.id === "workshop-rush") {
+  return <WorkshopRush3D key="workshop-rush" {...commonProps} />;
+}
+if (activeSession.game.id === "north-pole-siege") {
+  return <NorthPoleSiege3D key="north-pole-siege" {...commonProps} />;
+}
+if (activeSession.game.id === "shortest-route") {
+  return <ShortestRoute3D key="shortest-route" {...commonProps} />;
+}
+if (activeSession.game.id === "sleigh-drift") {
+  return <SleighDrift3D key="sleigh-drift" {...commonProps} />;
+}
+if (activeSession.game.id === "chimney-drop") {
+  return <ChimneyDropGame key="chimney-drop" {...commonProps} />;
+}
+if (activeSession.game.id === "rooftop-grapple") {
+  return <RooftopGrapple3D key="rooftop-grapple" {...commonProps} />;
+}
+return <GameStagePlaceholder key="stage" {...commonProps} />; 
   };
 
   return (
