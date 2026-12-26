@@ -21,7 +21,7 @@ import WorkshopRush3D from "./games/WorkshopRush3D";
 import NorthPoleSiege3D from "./games/NorthPoleSiege3D";
 import ShortestRoute3D from "./games/ShortestRoute3D";
 import SleighDrift3D from "./games/SleighDrift3D";
-import ChimneyDropGame from "./games/ChimneyDropGame";
+import ChimneyDrop3D from "./games/ChimneyDrop3D";
 import RooftopGrapple3D from "./games/RooftopGrapple3D";
 
 const PLAYABLE_IDS = new Set([
@@ -182,7 +182,7 @@ if (activeSession.game.id === "sleigh-drift") {
   return <SleighDrift3D key="sleigh-drift" {...commonProps} />;
 }
 if (activeSession.game.id === "chimney-drop") {
-  return <ChimneyDropGame key="chimney-drop" {...commonProps} />;
+  return <ChimneyDrop3D key="chimney-drop" {...commonProps} />;
 }
 if (activeSession.game.id === "rooftop-grapple") {
   return <RooftopGrapple3D key="rooftop-grapple" {...commonProps} />;
